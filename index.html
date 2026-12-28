@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vishnu's Game Zone</title>
+<style>
+:root{--bg:#080d1c;--panel:#151f3d;--line:#34466f;--cyan:#72e5d1;--muted:#bac6e5;--white:#f7f8ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:22px;font-family:Arial,sans-serif;color:var(--white);background:radial-gradient(circle at 50% 0,#263b70 0,#10162d 48%,var(--bg) 100%)}
+.wrap{width:min(900px,100%);margin:auto}
+header{text-align:center;padding:18px 0 24px}
+.tag{display:inline-block;padding:7px 13px;border:1px solid #5269a5;border-radius:30px;color:#b8c9ff;font-size:12px;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:clamp(35px,7vw,58px);margin:14px 0 8px}h1 span{color:var(--cyan)}
+.sub{color:var(--muted);margin:0}
+nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+nav button,.action{border:1px solid var(--line);border-radius:30px;padding:11px 18px;background:#182749;color:var(--white);font-weight:700;cursor:pointer}
+nav button.active,.action.primary{background:var(--cyan);color:#10223b;border-color:var(--cyan)}
+.panel{background:rgba(20,29,57,.95);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,30px);box-shadow:0 20px 60px #0006}
+h2{text-align:center;margin:2px 0 8px;font-size:27px}
+.hint{text-align:center;color:var(--muted);line-height:1.5;margin:0 0 20px}
+.game-view{display:none}.game-view.active{display:block}
+.scorebar{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0}
+.stat{background:#101a35;border:1px solid var(--line);border-radius:12px;padding:10px 17px;color:#cbd5f3;font-size:14px}
+.stat strong{color:var(--cyan);margin-left:5px}
+.xoboard{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(360px,100%);margin:20px auto}
+.cell{aspect-ratio:1;border:1px solid #50659a;border-radius:15px;background:linear-gradient(145deg,#293d70,#1a2850);color:white;font-size:clamp(42px,11vw,66px);font-weight:800;cursor:pointer;box-shadow:0 5px 0 #111b38}
+.cell:disabled{cursor:default}.cell.x{color:#72e5d1}.cell.o{color:#ffcb75}.cell.win{background:#e8f5ff;color:#142344}
+.controls{text-align:center;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.action{border:0}.action:hover,nav button:hover{filter:brightness(1.12)}
+#xoStatus,#memoryMessage{text-align:center;min-height:25px;color:var(--cyan);font-weight:700;margin:14px 0}
+.memoryboard{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:500px;margin:20px auto}
+.tile{border:1px solid #50659a;border-radius:13px;background:linear-gradient(145deg,#293d70,#1a2850);min-height:78px;font-size:clamp(24px,6vw,34px);cursor:pointer;color:white;box-shadow:0 5px 0 #111b38}
+.tile.open,.tile.matched{background:#e8f5ff;color:#142344;border-color:#a9e9e1}.tile.matched{opacity:.65;cursor:default}
+footer{text-align:center;color:#8f9bbb;font-size:12px;margin:20px 0 5px}
+@media(max-width:480px){body{padding:14px}.panel{padding:15px}.memoryboard{gap:7px}.tile{min-height:65px}.cell{border-radius:11px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header><div class="tag">Welcome to my website</div><h1>Vishnu's <span>Game Zone</span></h1><p class="sub">Pick a game and have fun!</p></header>
+<nav>
+<button class="active" data-game="xo">❌⭕ XO Game</button>
+<button data-game="memory">🧠 Memory Match</button>
+</nav>
+<section class="panel">
+<div class="game-view active" id="xo">
+<h2>XO Game</h2><p class="hint">Two players take turns. Get three marks in a row to win!</p>
+<div class="scorebar">
+<div class="stat">Player X <strong id="xScore">0</strong></div>
+<div class="stat">Draws <strong id="drawScore">0</strong></div>
+<div class="stat">Player O <strong id="oScore">0</strong></div>
+</div>
+<div class="stat" style="display:block;width:max-content;max-width:100%;margin:auto">Turn: <strong id="turn">X</strong></div>
+<div class="xoboard" id="xoBoard" aria-label="Tic Tac Toe board"></div>
+<p id="xoStatus" aria-live="polite">Player X's turn</p>
+<div class="controls"><button class="action primary" id="xoRestart">New Round</button><button class="action" id="xoReset">Reset Scores</button></div>
+</div>
+<div class="game-view" id="memory">
+<h2>Memory Match</h2><p class="hint">Find all 8 matching emoji pairs. Tap two cards to turn them over!</p>
+<div class="scorebar"><div class="stat">Moves <strong id="moves">0</strong></div><div class="stat">Pairs <strong id="pairs">0 / 8</strong></div><div class="stat">Time <strong id="time">0s</strong></div></div>
+<div class="memoryboard" id="memoryBoard"></div>
+<div class="controls"><button class="action primary" id="memoryRestart">New Game</button></div>
+<p id="memoryMessage" aria-live="polite"></p>
+</div>
+</section>
+<footer>© 2026 Vishnu · My Game Zone</footer>
+</main>
+<script>
+// Game navigation
+document.querySelectorAll('nav button').forEach(button=>button.addEventListener('click',()=>{
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b===button));
+ document.querySelectorAll('.game-view').forEach(v=>v.classList.toggle('active',v.id===button.dataset.game));
+}));
+
+// XO / Tic-Tac-Toe
+const xoBoard=document.getElementById('xoBoard');
+let cells=Array(9).fill(''),current='X',finished=false,xScore=0,oScore=0,drawScore=0;
+const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function renderXO(){
+ xoBoard.innerHTML='';
+ cells.forEach((mark,i)=>{
+  const button=document.createElement('button');button.className='cell'+(mark?' '+mark.toLowerCase():'');
+  button.textContent=mark;button.setAttribute('aria-label',`Cell ${i+1} ${mark||'empty'}`);
+  button.disabled=!!mark||finished;button.addEventListener('click',()=>playXO(i));xoBoard.appendChild(button);
+ });
+ document.getElementById('turn').textContent=current;
+}
+function playXO(i){
+ if(finished||cells[i])return;
+ cells[i]=current;
+ const winning=wins.find(line=>line.every(index=>cells[index]===current));
+ if(winning){
+  finished=true;
+  if(current==='X')xScore++;else oScore++;
+  document.getElementById('xoStatus').textContent=`Player ${current} wins! 🎉`;
+  renderXO();winning.forEach(index=>xoBoard.children[index].classList.add('win'));
+ }else if(cells.every(Boolean)){
+  finished=true;drawScore++;
+  document.getElementById('xoStatus').textContent="It's a draw! 🤝";renderXO();
+ }else{
+  current=current==='X'?'O':'X';
+  document.getElementById('xoStatus').textContent=`Player ${current}'s turn`;renderXO();
+ }
+ updateScores();
+}
+function updateScores(){
+ document.getElementById('xScore').textContent=xScore;
+ document.getElementById('oScore').textContent=oScore;
+ document.getElementById('drawScore').textContent=drawScore;
+}
+function newRound(){cells=Array(9).fill('');current='X';finished=false;document.getElementById('xoStatus').textContent="Player X's turn";renderXO();}
+document.getElementById('xoRestart').addEventListener('click',newRound);
+document.getElementById('xoReset').addEventListener('click',()=>{xScore=0;oScore=0;drawScore=0;updateScores();newRound();});
+renderXO();
+
+// Memory match
+const symbols=["🚀","🎮","⚽","⭐","🍕","🐼","🎧","🔥"];
+const memoryBoard=document.getElementById('memoryBoard');
+let first=null,second=null,locked=false,moves=0,pairs=0,seconds=0,clock=null;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function startClock(){if(!clock)clock=setInterval(()=>{seconds++;document.getElementById('time').textContent=seconds+'s';},1000);}
+function newMemory(){
+ clearInterval(clock);clock=null;first=null;second=null;locked=false;moves=0;pairs=0;seconds=0;
+ document.getElementById('moves').textContent='0';document.getElementById('pairs').textContent='0 / 8';document.getElementById('time').textContent='0s';document.getElementById('memoryMessage').textContent='';memoryBoard.innerHTML='';
+ shuffle([...symbols,...symbols]).forEach((symbol,index)=>{
+  const card=document.createElement('button');card.className='tile';card.type='button';card.textContent='❔';card.dataset.symbol=symbol;card.setAttribute('aria-label',`Hidden card ${index+1}`);card.addEventListener('click',()=>flip(card));memoryBoard.appendChild(card);
+ });
+}
+function flip(card){
+ if(locked||card.classList.contains('open')||card.classList.contains('matched'))return;
+ startClock();card.classList.add('open');card.textContent=card.dataset.symbol;
+ if(!first){first=card;return;}
+ second=card;moves++;document.getElementById('moves').textContent=moves;
+ if(first.dataset.symbol===second.dataset.symbol){
+  first.classList.add('matched');second.classList.add('matched');first.classList.remove('open');second.classList.remove('open');first=null;second=null;pairs++;document.getElementById('pairs').textContent=pairs+' / 8';
+  if(pairs===8){clearInterval(clock);clock=null;document.getElementById('memoryMessage').textContent=`Great job! You matched every pair in ${moves} moves.`;}
+ }else{
+  locked=true;setTimeout(()=>{[first,second].forEach(c=>{c.classList.remove('open');c.textContent='❔';});first=null;second=null;locked=false;},850);
+ }
+}
+document.getElementById('memoryRestart').addEventListener('click',newMemory);
+newMemory();
+</script>
+</body>
+</html>
